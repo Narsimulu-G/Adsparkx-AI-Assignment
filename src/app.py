@@ -13,6 +13,7 @@ sys.path.append(str(Path(__file__).resolve().parent.parent))
 from src.config import (
     GEMINI_API_KEY, 
     OPENAI_API_KEY, 
+    OPENROUTER_API_KEY,
     LLM_PROVIDER, 
     EMBEDDING_PROVIDER, 
     CONFIDENCE_THRESHOLD, 
@@ -144,6 +145,25 @@ with st.sidebar:
     st.write(f"**OpenAI API Key:** {openai_badge}")
     
     vector_store_exists = get_vector_store() is not None
+    if not vector_store_exists:
+        # Check if credentials are present to auto-build vector database on startup
+        has_keys = True
+        if EMBEDDING_PROVIDER == "openrouter" and not OPENROUTER_API_KEY:
+            has_keys = False
+        elif EMBEDDING_PROVIDER == "openai" and not OPENAI_API_KEY:
+            has_keys = False
+        elif EMBEDDING_PROVIDER == "gemini" and not GEMINI_API_KEY:
+            has_keys = False
+        
+        if has_keys:
+            with st.spinner("Auto-initializing FAISS Vector Database..."):
+                try:
+                    if build_vector_store():
+                        clear_vector_store_cache()
+                        vector_store_exists = get_vector_store() is not None
+                except Exception as e:
+                    logger.error(f"Error auto-building FAISS database: {e}")
+
     db_badge = "🟢 Built & Loaded" if vector_store_exists else "🔴 Index Missing"
     st.write(f"**Vector Database:** {db_badge}")
     
